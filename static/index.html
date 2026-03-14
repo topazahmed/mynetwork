@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Network Scanner</title>
+  <style>
+    /* ─── Base ─────────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      font-size: 15px;
+    }
+
+    /* ─── Top Bar ───────────────────────────────────────────────────────── */
+    .topbar {
+      background: #1a202c;
+      color: #fff;
+      padding: 0 28px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .topbar-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .topbar-title span { font-size: 1.3rem; }
+    .connection-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.8rem;
+      background: rgba(255,255,255,.1);
+      padding: 4px 12px;
+      border-radius: 20px;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #fc8181; flex-shrink: 0; }
+    .dot.ok   { background: #68d391; }
+    .dot.busy { background: #f6ad55; animation: blink 1s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ─── Page ──────────────────────────────────────────────────────────── */
+    .page { max-width: 1200px; margin: 0 auto; padding: 28px 20px 60px; }
+
+    /* ─── Scan Box ──────────────────────────────────────────────────────── */
+    .scan-box {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.07);
+      padding: 28px 32px;
+      margin-bottom: 28px;
+    }
+    .scan-box h2 { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }
+    .scan-box .hint { font-size: 0.83rem; color: #718096; margin-bottom: 20px; }
+
+    .scan-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 0.78rem; font-weight: 600; color: #4a5568; }
+
+    input[type="text"] {
+      height: 42px;
+      padding: 0 14px;
+      border: 2px solid #e2e8f0;
+      border-radius: 9px;
+      font-size: 0.95rem;
+      font-family: 'Consolas', monospace;
+      outline: none;
+      width: 210px;
+      transition: border-color .15s;
+    }
+    input[type="text"]:focus { border-color: #4299e1; }
+
+    /* Speed buttons */
+    .speed-group { display: flex; gap: 6px; }
+    .speed-btn {
+      height: 42px;
+      padding: 0 16px;
+      border-radius: 9px;
+      border: 2px solid #e2e8f0;
+      background: #fff;
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: #4a5568;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .speed-btn:hover  { border-color: #4299e1; color: #2b6cb0; }
+    .speed-btn.active { background: #ebf8ff; border-color: #4299e1; color: #2b6cb0; }
+
+    .btn {
+      height: 42px;
+      padding: 0 22px;
+      border-radius: 9px;
+      border: none;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn:hover  { opacity: .88; }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .35; cursor: not-allowed; }
+    .btn-go   { background: #2b6cb0; color: #fff; }
+    .btn-stop { background: #e53e3e; color: #fff; }
+
+    /* ─── Progress Strip ────────────────────────────────────────────────── */
+    .progress-area { margin-top: 18px; display: none; }
+    .progress-area.visible { display: block; }
+
+    .progress-track {
+      width: 100%; height: 7px;
+      background: #e2e8f0;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #4299e1, #48bb78);
+      border-radius: 4px;
+      width: 0%;
+      transition: width .3s ease;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: #718096;
+    }
+    .stats-row {
+      display: flex;
+      gap: 22px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+    }
+    .stat { color: #718096; }
+    .stat b { color: #1a202c; }
+
+    /* ─── Log ───────────────────────────────────────────────────────────── */
+    .log-area {
+      margin-top: 12px;
+      background: #1a202c;
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-family: 'Consolas', monospace;
+      font-size: 0.72rem;
+      color: #a0aec0;
+      max-height: 80px;
+      overflow-y: auto;
+    }
+    .log-line.ok   { color: #68d391; }
+    .log-line.warn { color: #f6ad55; }
+    .log-line.err  { color: #fc8181; }
+
+    /* ─── Network info banner ───────────────────────────────────────────── */
+    .net-banner {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.06);
+      padding: 16px 22px;
+      margin-bottom: 24px;
+      font-size: 0.82rem;
+    }
+    .nb-item { display: flex; flex-direction: column; gap: 2px; }
+    .nb-item .nb-label { color: #718096; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing:.04em; }
+    .nb-item .nb-val   { font-family: 'Consolas', monospace; font-weight: 700; color: #1a202c; }
+    .nb-sep { width: 1px; background: #e2e8f0; align-self: stretch; }
+
+    /* ─── Section header ───────────────────────────────────────────────── */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .section-header h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      background: #e2e8f0;
+      color: #4a5568;
+      border-radius: 20px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      padding: 2px 10px;
+    }
+    .badge.green { background: #c6f6d5; color: #276749; }
+
+    .header-actions { display: flex; gap: 8px; }
+    .btn-sm {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1.5px solid #e2e8f0;
+      background: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #4a5568;
+    }
+    .btn-sm:hover { background: #f7fafc; border-color: #4299e1; color: #2b6cb0; }
+
+    /* ─── Device Grid ───────────────────────────────────────────────────── */
+    .device-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    /* ─── Device Card ───────────────────────────────────────────────────── */
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.06);
+      border-left: 5px solid #e2e8f0;
+      overflow: hidden;
+      cursor: pointer;
+      transition: box-shadow .15s, transform .1s;
+      animation: fadeUp .2s ease;
+    }
+    @keyframes fadeUp { from { opacity:0; transform: translateY(8px) } to { opacity:1; transform:none } }
+    .card:hover { box-shadow: 0 6px 24px rgba(0,0,0,.12); transform: translateY(-2px); }
+    .card.online   { border-left-color: #48bb78; }
+    .card.arp-only { border-left-color: #ed8936; }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 16px 12px;
+    }
+    .card-icon { font-size: 2.2rem; line-height: 1; flex-shrink: 0; }
+    .card-main { flex: 1; min-width: 0; }
+    .card-name {
+      font-size: 0.97rem;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-sub {
+      font-family: 'Consolas', monospace;
+      font-size: 0.78rem;
+      color: #718096;
+      margin-top: 2px;
+    }
+    .card-type-badge {
+      font-size: 0.67rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 12px;
+      flex-shrink: 0;
+      background: #e2e8f0;
+      color: #4a5568;
+    }
+    .card-type-badge.online { background: #c6f6d5; color: #276749; }
+    .card-type-badge.arpo   { background: #feebc8; color: #9c4221; }
+
+    .card-body { padding: 0 16px 14px; }
+
+    .info-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    .info-table tr { border-top: 1px solid #f0f4f8; }
+    .info-table tr:first-child { border-top: none; }
+    .info-table td { padding: 4px 0; }
+    .info-table td:first-child { color: #718096; width: 100px; }
+    .info-table td:last-child  { font-family: 'Consolas', monospace; font-weight: 500; }
+
+    /* Port tags */
+    .port-tags { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 4px; }
+    .port-tag {
+      font-size: 0.67rem;
+      font-family: 'Consolas', monospace;
+      background: #ebf8ff;
+      color: #2b6cb0;
+      border: 1px solid #bee3f8;
+      border-radius: 5px;
+      padding: 2px 7px;
+      white-space: nowrap;
+    }
+    .port-tag.more { background: #f7fafc; color: #718096; border-color: #e2e8f0; }
+
+    /* ─── Empty State ───────────────────────────────────────────────────── */
+    .empty {
+      grid-column: 1/-1;
+      text-align: center;
+      padding: 80px 20px;
+      color: #a0aec0;
+    }
+    .empty-icon  { font-size: 3.5rem; margin-bottom: 16px; }
+    .empty-title { font-size: 1.05rem; font-weight: 700; color: #4a5568; margin-bottom: 6px; }
+    .empty-sub   { font-size: 0.85rem; }
+
+    /* ─── Detail Drawer ─────────────────────────────────────────────────── */
+    .overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.45);
+      display: none; align-items: center; justify-content: center;
+      z-index: 300;
+    }
+    .overlay.open { display: flex; }
+
+    .drawer {
+      background: #fff;
+      border-radius: 18px;
+      width: 560px;
+      max-width: 96vw;
+      max-height: 88vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 80px rgba(0,0,0,.25);
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 22px 24px 16px;
+      border-bottom: 2px solid #f0f4f8;
+      position: sticky;
+      top: 0;
+      background: #fff;
+      z-index: 1;
+    }
+    .drawer-icon { font-size: 2.4rem; }
+    .drawer-info { flex: 1; }
+    .drawer-name { font-size: 1.1rem; font-weight: 700; }
+    .drawer-ip   { font-family: 'Consolas', monospace; font-size: 0.85rem; color: #718096; }
+    .drawer-close {
+      background: #f0f4f8; border: none; border-radius: 50%;
+      width: 34px; height: 34px; font-size: 1rem; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      color: #4a5568;
+    }
+    .drawer-close:hover { background: #e2e8f0; }
+
+    .drawer-body { padding: 20px 24px; }
+
+    .drawer-section { margin-bottom: 22px; }
+    .drawer-section-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: #a0aec0;
+      margin-bottom: 10px;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 6px 14px;
+      font-size: 0.82rem;
+    }
+    .detail-grid .k { color: #718096; font-weight: 500; }
+    .detail-grid .v { font-family: 'Consolas', monospace; word-break: break-all; }
+
+    /* Port list in drawer */
+    .port-list { display: grid; gap: 6px; }
+    .port-row {
+      display: grid;
+      grid-template-columns: 60px 110px 1fr;
+      gap: 8px;
+      align-items: center;
+      background: #f7fafc;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+    }
+    .port-row .pnum { font-family: 'Consolas', monospace; font-weight: 700; color: #2b6cb0; }
+    .port-row .psvc { color: #1a202c; font-weight: 600; }
+    .port-row .pbanner { color: #718096; font-family: 'Consolas', monospace; font-size: 0.7rem;
+                         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .no-ports { color: #a0aec0; font-size: 0.85rem; text-align: center; padding: 18px; }
+
+    .rescan-btn {
+      width: 100%;
+      padding: 11px;
+      border-radius: 9px;
+      border: 2px solid #4299e1;
+      background: #ebf8ff;
+      color: #2b6cb0;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .rescan-btn:hover { background: #bee3f8; }
+    .rescan-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ─── Responsive ────────────────────────────────────────────────────── */
+    @media (max-width: 600px) {
+      .scan-row { flex-direction: column; align-items: stretch; }
+      input[type="text"] { width: 100%; }
+      .speed-group { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="topbar">
+  <div class="topbar-title"><span>&#x1F50D;</span> Network Scanner</div>
+  <div class="connection-pill">
+    <div class="dot" id="ws-dot"></div>
+    <span id="ws-label">Connecting&hellip;</span>
+  </div>
+</div>
+
+<!-- Page -->
+<div class="page">
+
+  <!-- Network info banner -->
+  <div class="net-banner" id="net-banner">
+    <div class="nb-item">
+      <div class="nb-label">Your IP</div>
+      <div class="nb-val" id="nb-myip">—</div>
+    </div>
+    <div class="nb-sep"></div>
+    <div class="nb-item">
+      <div class="nb-label">Gateway / Router</div>
+      <div class="nb-val" id="nb-gw">—</div>
+    </div>
+    <div class="nb-sep"></div>
+    <div class="nb-item">
+      <div class="nb-label">Network</div>
+      <div class="nb-val" id="nb-subnet">—</div>
+    </div>
+    <div class="nb-sep"></div>
+    <div class="nb-item">
+      <div class="nb-label">WiFi Network</div>
+      <div class="nb-val" id="nb-ssid">—</div>
+    </div>
+    <div class="nb-sep"></div>
+    <div class="nb-item">
+      <div class="nb-label">WiFi Password</div>
+      <div class="nb-val" id="nb-wifipass" style="cursor:pointer;user-select:all" title="Click to reveal">&#x1F441; Click to reveal</div>
+    </div>
+    <div class="nb-sep"></div>
+    <div class="nb-item">
+      <div class="nb-label">Public IP</div>
+      <div class="nb-val" id="nb-pubip">Loading…</div>
+    </div>
+    <div class="nb-sep"></div>
+    <div class="nb-item">
+      <div class="nb-label">ISP</div>
+      <div class="nb-val" id="nb-isp">—</div>
+    </div>
+  </div>
+
+  <!-- Scan box -->
+  <div class="scan-box">
+    <h2>&#x1F4E1; Scan Your Network</h2>
+    <p class="hint">Finds every device on your home network &mdash; phones, TVs, laptops, smart-home gear, printers, and more.</p>
+
+    <div class="scan-row">
+      <div class="field">
+        <label for="subnet-input">Network address</label>
+        <input type="text" id="subnet-input" value="192.168.1.0/24" placeholder="e.g. 192.168.1.0/24" />
+      </div>
+
+      <div class="field">
+        <label>Scan depth</label>
+        <div class="speed-group">
+          <button class="speed-btn" data-preset="fast"     onclick="setPreset('fast')">&#x26A1; Fast</button>
+          <button class="speed-btn active" data-preset="balanced" onclick="setPreset('balanced')">&#x2696;&#xFE0F; Balanced</button>
+          <button class="speed-btn" data-preset="accurate" onclick="setPreset('accurate')">&#x1F52C; Deep</button>
+        </div>
+      </div>
+
+      <button class="btn btn-go"   id="btn-start" onclick="startScan()">&#x25B6;&#xFE0F; Start Scan</button>
+      <button class="btn btn-stop" id="btn-stop"  onclick="stopScan()" disabled>&#x23F9;&#xFE0F; Stop</button>
+    </div>
+
+    <!-- Progress -->
+    <div class="progress-area" id="progress-area">
+      <div class="progress-track"><div class="progress-bar" id="prog-bar"></div></div>
+      <div class="progress-meta">
+        <span id="prog-label">Starting&hellip;</span>
+        <span id="prog-pct">0%</span>
+      </div>
+      <div class="stats-row">
+        <div class="stat">Checked: <b id="s-done">0</b></div>
+        <div class="stat">Total addresses: <b id="s-total">0</b></div>
+        <div class="stat">Devices found: <b id="s-found" style="color:#276749">0</b></div>
+        <div class="stat">Time: <b id="s-elapsed">0s</b></div>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="log-area" id="log-area">
+      <div class="log-line">Ready &mdash; click Start Scan to find devices on your network.</div>
+    </div>
+  </div>
+
+  <!-- Devices section -->
+  <div class="section-header">
+    <h2>&#x1F4BB; Devices on Your Network <span class="badge green" id="dev-count">0 found</span></h2>
+    <div class="header-actions">
+      <button class="btn-sm" onclick="clearDevices()">&#x1F9F9; Clear</button>
+      <button class="btn-sm" onclick="exportJSON()">&#x2B07; Export</button>
+    </div>
+  </div>
+
+  <div class="device-grid" id="device-grid">
+    <div class="empty" id="empty-state">
+      <div class="empty-icon">&#x1F50E;</div>
+      <div class="empty-title">Nothing scanned yet</div>
+      <div class="empty-sub">Hit Start Scan above &mdash; results appear in real-time as devices are found.</div>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<!-- ─── Detail Drawer ──────────────────────────────────────────────────────── -->
+<div class="overlay" id="overlay" onclick="overlayClick(event)">
+  <div class="drawer">
+    <div class="drawer-header">
+      <div class="drawer-icon" id="d-icon">&#x1F4E1;</div>
+      <div class="drawer-info">
+        <div class="drawer-name" id="d-name">Device</div>
+        <div class="drawer-ip"   id="d-ip">0.0.0.0</div>
+      </div>
+      <button class="drawer-close" onclick="closeDrawer()">&#x2715;</button>
+    </div>
+    <div class="drawer-body">
+
+      <!-- Identity -->
+      <div class="drawer-section">
+        <div class="drawer-section-title">&#x1F4CB; Device Information</div>
+        <div class="detail-grid" id="d-info-grid"></div>
+      </div>
+
+      <!-- Ports -->
+      <div class="drawer-section">
+        <div class="drawer-section-title">&#x1F50C; Open Ports &amp; Services</div>
+        <div class="port-list" id="d-port-list"></div>
+      </div>
+
+      <button class="rescan-btn" id="d-rescan-btn" onclick="rescanDevice()">
+        &#x1F504; Re-scan this device's ports
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── JavaScript ─────────────────────────────────────────────────────────── -->
+<script>
+'use strict';
+
+// ── State ─────────────────────────────────────────────────────────────────────
+var ws           = null;
+var devices      = {};        // { ip: deviceObj }
+var scanning     = false;
+var startTime    = null;
+var timerHandle  = null;
+var currentPreset= 'balanced';
+var openDeviceIP = null;
+
+// ── WebSocket ─────────────────────────────────────────────────────────────────
+function connectWS() {
+  var proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(proto + '://' + location.host + '/ws/scan');
+  ws.onopen    = function() { setStatus('ok',  'Connected'); log('Connected to scanner backend.', 'ok'); };
+  ws.onclose   = function() {
+    setStatus('', 'Disconnected');
+    if (scanning) resetScanUI();
+    log('Lost connection — retrying in 3s…', 'warn');
+    setTimeout(connectWS, 3000);
+  };
+  ws.onerror   = function() { setStatus('', 'Error'); };
+  ws.onmessage = function(e) { handleMsg(JSON.parse(e.data)); };
+}
+
+function setStatus(cls, text) {
+  document.getElementById('ws-dot').className   = 'dot ' + cls;
+  document.getElementById('ws-label').textContent = text;
+}
+
+function handleMsg(msg) {
+  switch (msg.type) {
+    case 'scan_started':   onScanStarted(msg);          break;
+    case 'progress':       onProgress(msg);             break;
+    case 'device_found':   onDeviceFound(msg.device);   break;
+    case 'device_updated': onDeviceUpdated(msg.device); break;
+    case 'phase_changed':  onPhaseChange(msg);          break;
+    case 'scan_complete':  onScanComplete(msg);         break;
+    case 'error':          log('Error: ' + msg.message, 'err'); resetScanUI(); break;
+  }
+}
+
+// ── Scan actions ──────────────────────────────────────────────────────────────
+function startScan() {
+  if (!ws || ws.readyState !== WebSocket.OPEN) { log('Not connected yet.', 'err'); return; }
+  if (scanning) return;
+  var subnet = document.getElementById('subnet-input').value.trim();
+  if (!subnet) { log('Please enter a network address.', 'warn'); return; }
+  devices = {};
+  renderGrid();
+  ws.send(JSON.stringify({ action: 'start_scan', subnet: subnet, preset: currentPreset }));
+}
+
+function stopScan() {
+  if (ws) ws.close();
+  resetScanUI();
+  log('Scan stopped.', 'warn');
+}
+
+function setPreset(p) {
+  currentPreset = p;
+  document.querySelectorAll('.speed-btn').forEach(function(b) {
+    b.classList.toggle('active', b.dataset.preset === p);
+  });
+  var hint = { fast: 'Fast: finds devices quickly, no port scanning.',
+               balanced: 'Balanced: finds devices + scans common ports.',
+               accurate: 'Deep: thorough scan + reads service banners.' };
+  log('Scan depth: ' + (hint[p] || p));
+}
+
+function onScanStarted(msg) {
+  scanning = true; startTime = Date.now();
+  document.getElementById('btn-start').disabled = true;
+  document.getElementById('btn-stop').disabled  = false;
+  document.getElementById('progress-area').classList.add('visible');
+  document.getElementById('s-total').textContent = msg.total_hosts;
+  document.getElementById('s-found').textContent = '0';
+  document.getElementById('s-done').textContent  = '0';
+  document.getElementById('prog-label').textContent = 'Discovering devices…';
+  setStatus('busy', 'Scanning');
+  var pl = { fast:'Fast', balanced:'Balanced', accurate:'Deep' }[msg.preset] || '';
+  log('Scan started' + (pl ? ' [' + pl + ']' : '') + ' — ' + msg.total_hosts + ' addresses to check.');
+  timerHandle = setInterval(function() {
+    document.getElementById('s-elapsed').textContent =
+      Math.round((Date.now() - startTime) / 1000) + 's';
+  }, 1000);
+}
+
+function onProgress(msg) {
+  document.getElementById('prog-bar').style.width  = msg.percent + '%';
+  document.getElementById('prog-pct').textContent  = msg.percent + '%';
+  document.getElementById('s-done').textContent    = msg.done;
+}
+
+function onDeviceFound(device) {
+  devices[device.ip] = device;
+  renderGrid();
+  document.getElementById('s-found').textContent = Object.keys(devices).length;
+  log('Found: ' + device.ip + (device.hostname ? '  (' + device.hostname + ')' : ''), 'ok');
+  if (openDeviceIP === device.ip) refreshDrawer();
+}
+
+function onDeviceUpdated(device) {
+  devices[device.ip] = device;
+  renderGrid();
+  var n = device.ports ? device.ports.length : 0;
+  if (n > 0) log('Ports on ' + device.ip + ': ' + n + ' open', 'ok');
+  if (openDeviceIP === device.ip) refreshDrawer();
+}
+
+function onPhaseChange(msg) {
+  var labels = {
+    discovery: 'Discovering devices…',
+    port_scan: 'Scanning ports on ' + msg.total + ' device(s)…',
+  };
+  var lbl = labels[msg.phase] || msg.phase;
+  document.getElementById('prog-label').textContent = lbl;
+  document.getElementById('s-total').textContent = msg.total;
+  document.getElementById('s-done').textContent  = '0';
+  document.getElementById('prog-bar').style.width = '0%';
+  document.getElementById('prog-pct').textContent = '0%';
+  log(lbl);
+}
+
+function onScanComplete(msg) {
+  if (msg.devices) msg.devices.forEach(function(d) { devices[d.ip] = d; });
+  renderGrid();
+  document.getElementById('prog-bar').style.width  = '100%';
+  document.getElementById('prog-pct').textContent  = '100%';
+  document.getElementById('prog-label').textContent = 'Done! Found ' + msg.total_found + ' device(s).';
+  log('Scan complete. Found ' + msg.total_found + ' device(s) on your network.', 'ok');
+  resetScanUI();
+}
+
+function resetScanUI() {
+  scanning = false;
+  clearInterval(timerHandle);
+  document.getElementById('btn-start').disabled = false;
+  document.getElementById('btn-stop').disabled  = true;
+  setStatus('ok', 'Connected');
+}
+
+// ── Rendering ─────────────────────────────────────────────────────────────────
+var DEVICE_ICONS = {
+  router:     '\uD83C\uDF10',
+  phone:      '\uD83D\uDCF1',
+  laptop:     '\uD83D\uDCBB',
+  desktop:    '\uD83D\uDDA5\uFE0F',
+  printer:    '\uD83D\uDDA8\uFE0F',
+  tv:         '\uD83D\uDCFA',
+  server:     '\uD83D\uDDC4\uFE0F',
+  nas:        '\uD83D\uDCBE',
+  camera:     '\uD83D\uDCF7',
+  smarthome:  '\uD83C\uDFE0',
+  speaker:    '\uD83D\uDD0A',
+  tablet:     '\uD83D\uDCF2',
+  console:    '\uD83C\uDFAE',
+  unknown:    '\uD83D\uDCE1',
+};
+
+function deviceIcon(d) {
+  var type = (d.device_type || '').toLowerCase();
+  var h    = (d.hostname    || d.upnp_name || '').toLowerCase();
+  var v    = (d.vendor || d.upnp_manufacturer || '').toLowerCase();
+  var ut   = (d.upnp_type   || '').toLowerCase();
+  var ports = (d.ports || []).map(function(p) { return typeof p === 'object' ? p.port : p; });
+
+  // UPnP type is the most reliable
+  if (ut.indexOf('mediarenderer')    !== -1 || ut.indexOf('tv')         !== -1) return DEVICE_ICONS.tv;
+  if (ut.indexOf('internetgateway')  !== -1 || ut.indexOf('router')     !== -1) return DEVICE_ICONS.router;
+  if (ut.indexOf('nas')              !== -1 || ut.indexOf('storage')    !== -1) return DEVICE_ICONS.nas;
+  if (ut.indexOf('printer')          !== -1)                                    return DEVICE_ICONS.printer;
+  if (ut.indexOf('speaker')          !== -1 || ut.indexOf('audio')      !== -1) return DEVICE_ICONS.speaker;
+
+  // Classified type from scanner
+  if (type === 'router')    return DEVICE_ICONS.router;
+  if (type === 'phone')     return DEVICE_ICONS.phone;
+  if (type === 'tablet')    return DEVICE_ICONS.tablet;
+  if (type === 'laptop')    return DEVICE_ICONS.laptop;
+  if (type === 'desktop')   return DEVICE_ICONS.desktop;
+  if (type === 'printer')   return DEVICE_ICONS.printer;
+  if (type === 'tv')        return DEVICE_ICONS.tv;
+  if (type === 'server')    return DEVICE_ICONS.server;
+  if (type === 'nas')       return DEVICE_ICONS.nas;
+  if (type === 'camera')    return DEVICE_ICONS.camera;
+  if (type === 'smarthome') return DEVICE_ICONS.smarthome;
+  if (type === 'speaker')   return DEVICE_ICONS.speaker;
+  if (type === 'console')   return DEVICE_ICONS.console;
+
+  // Hostname / vendor fallbacks
+  if (/router|gateway|fritz|dray/.test(h) || /cisco|netgear|asus|ubiquiti|tp.?link|mikrotik|draytek/.test(v)) return DEVICE_ICONS.router;
+  if (/iphone|android|pixel|galaxy|nokia|xiaomi/.test(h))  return DEVICE_ICONS.phone;
+  if (/ipad/.test(h))                                       return DEVICE_ICONS.tablet;
+  if (/macbook|laptop|notebook/.test(h))                    return DEVICE_ICONS.laptop;
+  if (/print|hp.*laserjet|brother|canon|epson/.test(h) || ports.some(function(p){ return [515,631,9100].indexOf(p)!==-1; })) return DEVICE_ICONS.printer;
+  if (/tv|roku|chromecast|firetv|shield|appletv|bravia/.test(h) || /lg|sony|samsung|vizio|tclusa/.test(v) || ports.indexOf(1935)!==-1) return DEVICE_ICONS.tv;
+  if (/synology|qnap|freenas|truenas|nas/.test(h) || /synology|qnap/.test(v) || ports.some(function(p){ return [548,2049,873].indexOf(p)!==-1; })) return DEVICE_ICONS.nas;
+  if (/server|proxmox|esxi|ubuntu|debian|centos/.test(h))   return DEVICE_ICONS.server;
+  if (/echo|alexa|nest|hue|homepod|sonos|google.home/.test(h)) return DEVICE_ICONS.speaker;
+  if (/camera|cam|nvr|dvr|hikvision|dahua/.test(h) || ports.some(function(p){ return [554,8554].indexOf(p)!==-1; })) return DEVICE_ICONS.camera;
+  if (ports.some(function(p){ return [1883,4840,502].indexOf(p)!==-1; }))        return DEVICE_ICONS.smarthome;
+  if (/xbox|playstation|nintendo/.test(h))                  return DEVICE_ICONS.console;
+  return DEVICE_ICONS.unknown;
+}
+
+function bestName(d) {
+  return d.upnp_name || d.hostname || d.upnp_model || d.vendor || d.ip;
+}
+
+function bestLabel(d) {
+  // A human-friendly description for what the device IS
+  if (d.device_type) {
+    var m = d.upnp_model || d.upnp_manufacturer || '';
+    var types = {
+      router: 'Router / Gateway', phone: 'Smartphone', tablet: 'Tablet',
+      laptop: 'Laptop', desktop: 'Desktop PC', printer: 'Printer',
+      tv: 'Smart TV / Streaming', server: 'Server', nas: 'NAS / Storage',
+      camera: 'IP Camera', smarthome: 'Smart Home Device',
+      speaker: 'Smart Speaker', console: 'Game Console', unknown: 'Device',
+    };
+    var tl = types[d.device_type] || d.device_type;
+    return m ? tl + ' \u2014 ' + m : tl;
+  }
+  return d.vendor || (d.upnp_manufacturer ? d.upnp_manufacturer + ' device' : 'Unknown device');
+}
+
+function portTags(ports) {
+  if (!ports || !ports.length) return '';
+  var shown = ports.slice(0, 6).map(function(p) {
+    var s = typeof p === 'object' ? (p.service || p.port) : p;
+    var n = typeof p === 'object' ? p.port : p;
+    return '<span class="port-tag" title="Port ' + n + '">' + s + '</span>';
+  });
+  if (ports.length > 6) shown.push('<span class="port-tag more">+' + (ports.length - 6) + '</span>');
+  return '<div class="port-tags">' + shown.join('') + '</div>';
+}
+
+function sortedDevices() {
+  return Object.values(devices).sort(function(a, b) {
+    var pa = a.ip.split('.').map(Number), pb = b.ip.split('.').map(Number);
+    for (var i = 0; i < 4; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i];
+    return 0;
+  });
+}
+
+function renderGrid() {
+  var grid   = document.getElementById('device-grid');
+  var empty  = document.getElementById('empty-state');
+  var countEl= document.getElementById('dev-count');
+  var list   = sortedDevices();
+
+  countEl.textContent = list.length + ' found';
+
+  if (!list.length) {
+    empty.style.display = 'block';
+    Array.from(grid.querySelectorAll('.card')).forEach(function(c){ c.remove(); });
+    return;
+  }
+  empty.style.display = 'none';
+
+  // Build set of IDs that should exist
+  var needed = {};
+  list.forEach(function(d){ needed['c' + d.ip.replace(/\./g,'-')] = true; });
+  Array.from(grid.querySelectorAll('.card')).forEach(function(c) {
+    if (!needed[c.id]) c.remove();
+  });
+
+  list.forEach(function(dev) {
+    var id   = 'c' + dev.ip.replace(/\./g, '-');
+    var card = document.getElementById(id);
+    if (!card) {
+      card = document.createElement('div');
+      card.id = id;
+      card.onclick = (function(ip){ return function(){ openDevice(ip); }; })(dev.ip);
+      grid.appendChild(card);
+    }
+    card.className = 'card ' + (dev.status || '');
+    card.innerHTML = cardHTML(dev);
+  });
+}
+
+function cardHTML(d) {
+  var icon   = deviceIcon(d);
+  var name   = bestName(d);
+  var label  = bestLabel(d);
+  var stCls  = d.status === 'online' ? 'online' : 'arpo';
+  var stTxt  = d.status === 'online' ? 'Online' : 'ARP Only';
+
+  var rows = '';
+  rows += row('IP Address', d.ip);
+  if (d.mac)      rows += row('MAC Address', d.mac);
+  if (d.vendor)   rows += row('Manufacturer', d.vendor);
+  if (d.os_guess) rows += row('OS / Type', d.os_guess);
+  if (d.http_title) rows += row('Web Page', d.http_title);
+
+  return (
+    '<div class="card-header">' +
+      '<div class="card-icon">' + icon + '</div>' +
+      '<div class="card-main">' +
+        '<div class="card-name">' + esc(name) + '</div>' +
+        '<div class="card-sub">' + esc(label) + '</div>' +
+      '</div>' +
+      '<div class="card-type-badge ' + stCls + '">' + stTxt + '</div>' +
+    '</div>' +
+    '<div class="card-body">' +
+      '<table class="info-table">' + rows + '</table>' +
+      portTags(d.ports) +
+    '</div>'
+  );
+}
+
+function row(k, v) {
+  return '<tr><td>' + k + '</td><td>' + esc(String(v)) + '</td></tr>';
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Device Drawer ─────────────────────────────────────────────────────────────
+function openDevice(ip) {
+  var d = devices[ip];
+  if (!d) return;
+  openDeviceIP = ip;
+  document.getElementById('d-icon').textContent  = deviceIcon(d);
+  document.getElementById('d-name').textContent  = bestName(d);
+  document.getElementById('d-ip').textContent    = d.ip;
+  document.getElementById('d-rescan-btn').disabled = false;
+  populateDrawer(d);
+  document.getElementById('overlay').classList.add('open');
+}
+
+function refreshDrawer() {
+  if (!openDeviceIP || !devices[openDeviceIP]) return;
+  populateDrawer(devices[openDeviceIP]);
+  document.getElementById('d-icon').textContent = deviceIcon(devices[openDeviceIP]);
+  document.getElementById('d-name').textContent = bestName(devices[openDeviceIP]);
+}
+
+function populateDrawer(d) {
+  // Info grid
+  var grid = '';
+  var fields = [
+    ['IP Address',       d.ip],
+    ['MAC Address',      d.mac || '—'],
+    ['Manufacturer',     d.vendor || d.upnp_manufacturer || '—'],
+    ['Hostname',         d.hostname || '—'],
+    ['Device Name',      d.upnp_name || '—'],
+    ['Model',            d.upnp_model || '—'],
+    ['Device Type',      d.device_type ? bestLabel(d) : '—'],
+    ['OS / Platform',    d.os_guess || '—'],
+    ['TTL',              d.ttl || '—'],
+    ['Web Page Title',   d.http_title || '—'],
+    ['Status',           d.status === 'online' ? 'Responding to ping' : 'Seen in ARP table'],
+  ];
+  fields.forEach(function(f) {
+    if (f[1] && f[1] !== '—') {
+      grid += '<div class="k">' + esc(f[0]) + '</div><div class="v">' + esc(String(f[1])) + '</div>';
+    }
+  });
+  document.getElementById('d-info-grid').innerHTML = grid || '<div style="color:#a0aec0;grid-column:1/-1">No extra info available yet.</div>';
+
+  // Ports
+  var pl = document.getElementById('d-port-list');
+  if (!d.ports || !d.ports.length) {
+    pl.innerHTML = '<div class="no-ports">No open ports found yet. Use "Re-scan" to check.</div>';
+  } else {
+    pl.innerHTML = d.ports.map(function(p) {
+      var num = typeof p === 'object' ? p.port    : p;
+      var svc = typeof p === 'object' ? (p.service || '') : '';
+      var ban = typeof p === 'object' ? (p.banner  || '') : '';
+      return (
+        '<div class="port-row">' +
+          '<span class="pnum">' + num + '</span>' +
+          '<span class="psvc">' + esc(svc) + '</span>' +
+          (ban ? '<span class="pbanner" title="' + esc(ban) + '">' + esc(ban) + '</span>' : '<span class="pbanner"></span>') +
+        '</div>'
+      );
+    }).join('');
+  }
+}
+
+function rescanDevice() {
+  var ip = openDeviceIP;
+  if (!ip) return;
+  document.getElementById('d-rescan-btn').disabled = true;
+  log('Re-scanning ports on ' + ip + '…');
+  fetch('/api/scan-ports', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ip: ip }),
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(data) {
+    if (devices[ip]) {
+      devices[ip].ports = data.ports;
+      renderGrid();
+      refreshDrawer();
+    }
+    log('Found ' + data.open_count + ' open port(s) on ' + ip + '.', 'ok');
+    document.getElementById('d-rescan-btn').disabled = false;
+  })
+  .catch(function(err) {
+    log('Re-scan failed: ' + err.message, 'err');
+    document.getElementById('d-rescan-btn').disabled = false;
+  });
+}
+
+function closeDrawer()    { document.getElementById('overlay').classList.remove('open'); openDeviceIP = null; }
+function overlayClick(e)  { if (e.target === e.currentTarget) closeDrawer(); }
+
+// ── Utilities ──────────────────────────────────────────────────────────────────
+function clearDevices() {
+  devices = {};
+  renderGrid();
+  document.getElementById('prog-bar').style.width   = '0%';
+  document.getElementById('prog-pct').textContent   = '0%';
+  document.getElementById('prog-label').textContent = 'Ready.';
+  document.getElementById('progress-area').classList.remove('visible');
+}
+
+function exportJSON() {
+  var blob = new Blob([JSON.stringify(Object.values(devices), null, 2)], {type:'application/json'});
+  var a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = 'network-scan-' + new Date().toISOString().slice(0,19).replace(/:/g,'-') + '.json';
+  a.click();
+}
+
+function log(msg, level) {
+  var area = document.getElementById('log-area');
+  var line = document.createElement('div');
+  line.className   = 'log-line ' + (level || '');
+  line.textContent = '[' + new Date().toLocaleTimeString() + ']  ' + msg;
+  area.appendChild(line);
+  while (area.children.length > 50) area.removeChild(area.firstChild);
+  area.scrollTop = area.scrollHeight;
+}
+
+// ── Network info banner ────────────────────────────────────────────────────────
+function loadNetInfo() {
+  fetch('/api/info').then(function(r){ return r.json(); }).then(function(info) {
+    var iface = (info.interfaces || [])[0] || {};
+    document.getElementById('nb-myip').textContent   = iface.ip || '—';
+    document.getElementById('nb-gw').textContent     = info.gateway || '—';
+    var sub = (info.subnets || [])[0];
+    document.getElementById('nb-subnet').textContent = sub ? sub.network : '—';
+    var wifi = info.wifi || {};
+    document.getElementById('nb-ssid').textContent = wifi.ssid || 'Unknown';
+    var pwEl = document.getElementById('nb-wifipass');
+    if (wifi.password) {
+      var revealed = false;
+      pwEl.onclick = function() {
+        revealed = !revealed;
+        pwEl.textContent = revealed ? wifi.password : '\uD83D\uDC41 Click to reveal';
+        pwEl.title = revealed ? 'Click to hide' : 'Click to reveal';
+      };
+      pwEl.style.color = '#2b6cb0';
+    } else {
+      pwEl.textContent = 'Not available';
+      pwEl.style.color = '#a0aec0';
+      pwEl.style.cursor = 'default';
+      pwEl.onclick = null;
+    }
+
+    if (sub) document.getElementById('subnet-input').value = sub.network;
+  }).catch(function(){});
+
+  fetch('/api/public-ip').then(function(r){ return r.json(); }).then(function(info) {
+    document.getElementById('nb-pubip').textContent = info.query  || '—';
+    document.getElementById('nb-isp').textContent   = info.isp    || '—';
+  }).catch(function(){ document.getElementById('nb-pubip').textContent = 'Unavailable'; });
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+connectWS();
+loadNetInfo();
+</script>
+</body>
+</html>
